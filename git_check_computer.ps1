@@ -1,18 +1,26 @@
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Search')]
 param(
-    [Parameter(Position = 0)]
+    [Parameter(Position = 0, ParameterSetName = 'Search')]
     [ValidateNotNullOrEmpty()]
     [string[]] $Path = @([Environment]::GetFolderPath('UserProfile')),
 
+    [Parameter(ParameterSetName = 'Search')]
     [switch] $Update,
+
+    # check only the repository containing the current directory
+    [Parameter(Mandatory = $true, ParameterSetName = 'CurrentRepo')]
+    [switch] $CurrentRepo,
+
     [switch] $Fetch,
 
+    [Parameter(ParameterSetName = 'Search')]
     [string[]] $ExcludeDirectoryName = @(
         '$Recycle.Bin', 'System Volume Information', 'Recovery', 'Windows',
         'Program Files', 'Program Files (x86)', 'ProgramData', 'AppData',
         '.codex', 'node_modules', '.venv', 'venv'
     ),
 
+    [Parameter(ParameterSetName = 'Search')]
     [ValidateNotNullOrEmpty()]
     [string] $PersistPath = (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.git-check-computer.persist.txt')
 )
@@ -137,7 +145,17 @@ function Get-RepositoryState {
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'Git was not found on PATH.' }
 
 $pathWasSpecified = $PSBoundParameters.ContainsKey('Path')
-if ($Update -or $pathWasSpecified -or -not (Test-Path -LiteralPath $PersistPath)) {
+if ($CurrentRepo) {
+    # the saved repository list is neither read nor written in this mode
+    $location = (Get-Location).ProviderPath
+    $topLevel = Invoke-Git -Repository $location -Arguments @('rev-parse', '--show-toplevel')
+    if ($topLevel.ExitCode -ne 0 -or $topLevel.Output.Count -eq 0) {
+        [Console]::Error.WriteLine("Not inside a git working tree: $location")
+        exit 2
+    }
+    # git prints forward slashes on Windows; GetFullPath restores native separators
+    $repositories = @([IO.Path]::GetFullPath([string] $topLevel.Output[0]))
+} elseif ($Update -or $pathWasSpecified -or -not (Test-Path -LiteralPath $PersistPath)) {
     Write-Host "Searching for Git repositories under: $($Path -join ', ')"
     $repositories = @(Find-GitRepository -Root $Path | Sort-Object -Unique)
     $persistParent = Split-Path -Parent $PersistPath
@@ -158,10 +176,35 @@ $needsAction = @($states | Where-Object {
 })
 
 if ($needsAction.Count -eq 0) {
-    Write-Host 'All repositories are clean and synchronized with their configured upstream.' -ForegroundColor Green
+    $cleanMessage = if ($CurrentRepo) {
+        'This repository is clean and synchronized with its configured upstream.'
+    } else { 'All repositories are clean and synchronized with their configured upstream.' }
+    Write-Host $cleanMessage -ForegroundColor Green
     exit 0
 }
 
-$needsAction | Format-Table Repository, Branch, Untracked, Unstaged, Staged, Ahead, Behind, Upstream, Issue -AutoSize
-Write-Host "$($needsAction.Count) of $($states.Count) repositories need attention." -ForegroundColor Yellow
+# Repository is listed last on purpose. Format-Table -AutoSize drops trailing
+# columns when the console is narrow, and an absolute repository path is wide
+# enough to push Ahead and Behind off an 80 column terminal. Ordering the state
+# columns first means the path is what degrades, not the answer to "do I need to
+# push or pull". Issue is placed after Repository because it is usually empty
+# and is supplementary, so it is the right column to lose first. The path is
+# also shown relative to the user profile to reclaim the width that prefix
+# would otherwise consume.
+$repositoryColumn = @{
+    Name       = 'Repository'
+    Expression = {
+        $userProfile = [Environment]::GetFolderPath('UserProfile')
+        if ($userProfile -and $_.Repository.StartsWith($userProfile, [StringComparison]::OrdinalIgnoreCase)) {
+            '~' + $_.Repository.Substring($userProfile.Length)
+        } else {
+            $_.Repository
+        }
+    }
+}
+
+$needsAction | Format-Table Branch, Untracked, Unstaged, Staged, Ahead, Behind, Upstream, $repositoryColumn, Issue -AutoSize
+$summary = if ($CurrentRepo) { 'This repository needs attention.' }
+else { "$($needsAction.Count) of $($states.Count) repositories need attention." }
+Write-Host $summary -ForegroundColor Yellow
 exit 1
