@@ -28,7 +28,7 @@ bash <(curl -s https://raw.githubusercontent.com/MichaelDimmitt/git_check_comput
 |---|---|---|
 | `git_check_computer.sh` | every repo in the folders you choose | 💻 macOS, 🐧 Linux |
 | `git_check_repo.sh` | only the repo you are in | 💻 macOS, 🐧 Linux |
-| `git_check_computer.ps1` | every repo in the folders you choose | Windows PowerShell |
+| `git_check_computer.ps1` | every repo in the folders you choose, or only the current one with `-CurrentRepo` | Windows PowerShell |
 
 Remote results are only as fresh as your last `git fetch`. The bash scripts never fetch for you;
 the PowerShell script does if you add `-Fetch`.
@@ -111,8 +111,18 @@ Scan the C drive with:
 .\git_check_computer.ps1 -Path C:\
 ```
 
+Check only the repo you are in, from any folder inside it:
+
+```powershell
+C:\path\to\git_check_computer.ps1 -CurrentRepo
+```
+
+This does not read or change the saved list of repos. It exits with 0 when nothing is needed,
+1 when a git action is needed and 2 when you are not in a repo.
+
 | Option | What it does |
 |---|---|
+| `-CurrentRepo` | check only the current repo; can be combined with `-Fetch` but not the other options |
 | `-Path` | folders to search; your user folder is the default |
 | `-Update` | search again and refresh the saved list of repos |
 | `-Fetch` | run `git fetch` in each repo before comparing |
