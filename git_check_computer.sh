@@ -38,6 +38,7 @@ check_what_projects_need_git_changes() {
     directory=${line::${#line}-5};
     cd "$directory" || continue;
     branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+    [ -z "$(git ls-files --others --exclude-standard --directory --no-empty-directory 2>/dev/null | head -n 1)" ] || echo "git action needed, files not tracked at: $directory"
     git diff --quiet "$branch" 2>/dev/null || echo "git action needed, local differs at: $directory"
     git diff --quiet "$branch" "origin/$branch" 2>/dev/null || echo "git action needed, remote differs at: $directory"
   done
