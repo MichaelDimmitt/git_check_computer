@@ -43,6 +43,17 @@ dependency directories by default. Override `-ExcludeDirectoryName` if needed.
 bash <(curl -s https://raw.githubusercontent.com/MichaelDimmitt/git_check_computer/master/git_check_computer.sh)
 ```
 
+## Check only the current repo
+`git_check_repo.sh` runs the same checks on just the repo you are in, from any folder inside it.
+There is no prompt and no persist file.
+
+```bash
+bash <(curl -s https://raw.githubusercontent.com/MichaelDimmitt/git_check_computer/master/git_check_repo.sh)
+```
+
+It exits with 0 when nothing is needed, 1 when a git action is needed and 2 when you are not in a repo.
+Remote changes are compared as of your last `git fetch`.
+
 ## Homebrew package 
 #### coming soon
 
