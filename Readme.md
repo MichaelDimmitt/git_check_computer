@@ -148,6 +148,40 @@ Create the persist file:
 
 ![update-persist-file](https://user-images.githubusercontent.com/11463275/97929687-aeeb6000-1d37-11eb-8053-e4084f577c49.gif)
 
+## Linting
+
+For contributors: the shell and PowerShell scripts are linted by a pre-commit
+hook. It is opt in, so enable it once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hook lints only the files you staged, and lints the staged content rather
+than the working tree, so a partially staged file is judged by what is actually
+about to be committed.
+
+| File | Linter | Install |
+| --- | --- | --- |
+| `*.sh` | [shellcheck](https://github.com/koalaman/shellcheck) | `brew install shellcheck` |
+| `*.ps1` | [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) | `pwsh -Command "Install-Module PSScriptAnalyzer -Scope CurrentUser"` |
+
+A linter that is not installed produces a warning and is skipped, so you are
+never blocked from committing by a tool you do not have. Bypass the hook
+entirely with `git commit --no-verify`.
+
+Rule exclusions for PSScriptAnalyzer live in `PSScriptAnalyzerSettings.psd1`.
+Note that PSScriptAnalyzer discovers that file automatically, so a bare
+`Invoke-ScriptAnalyzer` run near it is already filtered; use `-Settings @{}` to
+see unfiltered results.
+
+To run the linters by hand:
+
+```sh
+shellcheck git_check_computer.sh git_check_repo.sh .githooks/pre-commit
+pwsh -Command "Invoke-ScriptAnalyzer -Path ./git_check_computer.ps1"
+```
+
 ## Support
 
 If you want support for your platform, please open an issue.
